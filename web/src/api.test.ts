@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, request, setOnUnauthorized } from "./api";
+import { ApiError, request, setOnUnauthorized, withProject } from "./api";
 
 const reply = (status: number, body: unknown) =>
   vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -43,5 +43,12 @@ describe("request", () => {
     expect(await request("/me")).toEqual({ agent_id: "a", role: "global" });
     expect(f.mock.calls[0][0]).toBe("/admin/api/me");
     expect(f.mock.calls[0][1]).toMatchObject({ credentials: "same-origin" });
+  });
+});
+
+describe("withProject", () => {
+  it("memória sem projeto na metadata não vira null no grafo", () => {
+    const g = withProject({ nodes: [{ id: "a", project: null }, { id: "b", project: "x" }], edges: [], clusters: [], total: 2 } as never);
+    expect(g.nodes.map((n) => n.project)).toEqual(["sem projeto", "x"]);
   });
 });
