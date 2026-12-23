@@ -73,8 +73,10 @@ export default function Graph3D({ nodes, edges, clusters, color, highlight, sele
   // a busca apaga o que não bateu: em 3D a cor vira a das ligações, já que o nó não tem transparência própria
   const nodeColor = (n: N) =>
     n.kind === "root" ? ink.ring : n.kind === "memory" && highlight && !highlight.has(n.id) ? ink.link : color(n.project);
+  // a biblioteca troca o id pelo objeto depois de montar; na primeira pintura ainda é o id
+  const projectOf = (end: string | N) => (typeof end === "string" ? byId.get(end)?.project ?? "" : end.project);
   const linkColor = (l: TreeLink) =>
-    l.kind === "cross" ? ink.ring : l.kind === "branch" ? color((l.target as unknown as N).project ?? "") : ink.link;
+    l.kind === "cross" ? ink.ring : l.kind === "branch" ? color(projectOf(l.target)) : ink.link;
 
   // nomes da raiz e dos projetos em HTML, acompanhando a câmera
   const labelled = useMemo(() => data.nodes.filter((n) => n.kind === "root" || n.kind === "project"), [data]);

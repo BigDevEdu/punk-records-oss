@@ -23,7 +23,7 @@ const TEXTS = [
 ];
 
 let seq = 0;
-const memories = Array.from({ length: 36 }, (_, i) => ({
+const memories = Array.from({ length: 160 }, (_, i) => ({
   id: `m${++seq}`,
   text: `${TEXTS[i % TEXTS.length]}${i >= TEXTS.length ? ` (${Math.floor(i / TEXTS.length) + 1})` : ""}`,
   project: PROJECTS[i % PROJECTS.length],
@@ -80,11 +80,15 @@ function graph(as: string | null, minSim: number, only: string | null) {
   const edges: { source: string; target: string; sim: number }[] = [];
   nodes.forEach((a, i) => nodes.slice(i + 1).forEach((b, j) => {
     const sim = (a.project === b.project ? 0.75 : 0.5) + ((i * 7 + j * 3) % 20) / 100;
-    if (sim >= minSim && (a.project === b.project || (i + j) % 9 === 0)) edges.push({ source: a.id, target: b.id, sim: +sim.toFixed(2) });
+    if (sim >= minSim && ((a.project === b.project && (i + j) % 11 === 0) || (i * 31 + j) % 197 === 0)) edges.push({ source: a.id, target: b.id, sim: +sim.toFixed(2) });
   }));
   const degree = (id: string) => edges.filter((e) => e.source === id || e.target === id).length;
-  const clusters = PROJECTS.map((p) => ({ id: p, label: p, node_ids: nodes.filter((n) => n.project === p).map((n) => n.id) }))
-    .filter((c) => c.node_ids.length);
+  // três assuntos por projeto; sobra um quarto das memórias sem grupo
+  const clusters = PROJECTS.flatMap((p) => {
+    const mine = nodes.filter((n) => n.project === p);
+    return ["deploy e docker", "auth e tokens", "painel e busca"].map((label, g) => (
+      { id: `${p}-${g}`, label: `${label} (${p})`, node_ids: mine.filter((_, i) => i % 4 === g).map((n) => n.id) }));
+  }).filter((c) => c.node_ids.length);
   return { nodes: nodes.map(({ metadata, ...n }) => ({ ...n, degree: degree(n.id) })), edges, clusters, total: memories.length };
 }
 

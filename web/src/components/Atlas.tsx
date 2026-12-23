@@ -15,7 +15,7 @@ export type ViewProps = {
 const R = 200;       // raio das curvas
 const TICK = 205;    // início dos riscos
 const ARC = 258;
-const HALF = 370;    // metade do viewBox sem zoom
+const HALF = 345;    // metade do viewBox sem zoom
 const CARDS = 6;     // balões: só os maiores grupos, para não encavalar
 const HOME = { x: 0, y: 0, k: 1 };
 

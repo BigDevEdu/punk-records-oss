@@ -78,7 +78,7 @@ export function treeLayout(nodes: GraphNode[], edges: GraphEdge[], clusters: Clu
   const links: TreeLink[] = [];
   const projects = byProject(nodes, clusters);
   projects.forEach((p, i) => {
-    const a = (i / projects.length) * TAU;
+    const a = ((i + 0.25) / projects.length) * TAU; // o quarto de passo evita um projeto atrás do outro
     const px = 110 * Math.cos(a), pz = 110 * Math.sin(a);
     const pid = `~p/${p.project}`;
     out.push({ id: pid, kind: "project", project: p.project, label: p.project, degree: 0, fx: px, fy: -30, fz: pz });

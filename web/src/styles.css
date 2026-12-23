@@ -10,9 +10,9 @@
 .atlas-arc { stroke-linecap: round; }
 .atlas-sector, .atlas-tick { cursor: pointer; }
 .atlas-selected { fill: none; stroke: var(--color-text-primary); stroke-width: 1.5; }
-.atlas-label { fill: var(--color-text-primary); font-size: 12px; font-weight: 500; }
+.atlas-label { fill: var(--color-text-primary); font-size: 14px; font-weight: 500; }
 .atlas-card { pointer-events: none; }
-.atlas-card text { fill: var(--color-text-secondary); font-size: 10px; paint-order: stroke; stroke: var(--color-background-body); stroke-width: 4px; }
+.atlas-card text { fill: var(--color-text-secondary); font-size: 12px; paint-order: stroke; stroke: var(--color-background-body); stroke-width: 4px; }
 @media (prefers-reduced-motion: no-preference) {
   .atlas-chord, .atlas-tick { transition: opacity 0.2s, stroke-opacity 0.2s; }
 }
