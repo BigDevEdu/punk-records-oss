@@ -5,22 +5,30 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { escapeHtml } from "../escape";
-import { Cluster, GraphEdge, GraphNode } from "../api";
 import { useTheme } from "../prefs";
-import { NO_INK, reduced, token } from "./Graph";
+import type { ViewProps } from "./Atlas";
+import { TreeLink, TreeNode, treeLayout } from "./layout";
 
-// Mesmo contrato do Graph 2D; carregado sob demanda (three.js é pesado) só quando a vista 3D é escolhida.
-type Props = {
-  nodes: GraphNode[]; edges: GraphEdge[]; clusters: Cluster[];
-  color: (project: string) => string;
-  highlight: Set<string> | null; selected: string | null; onSelect: (id: string) => void;
-};
-type N = GraphNode & { x?: number; y?: number; z?: number };
+// Árvore raiz → projeto → grupo → memória, com posições fixas.
+// Mesmo contrato do Atlas; carregado sob demanda (three.js é pesado) só quando a vista 3D é escolhida.
+type N = TreeNode & { x?: number; y?: number; z?: number };
 
+const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// o WebGL não entende var(--x) nem light-dark(): resolve o token do tema numa sonda dentro do grafo
+function token(host: HTMLElement, name: string) {
+  const probe = document.createElement("i");
+  probe.style.color = `var(${name})`;
+  host.appendChild(probe);
+  const c = getComputedStyle(probe).color;
+  probe.remove();
+  return c;
+}
+const NO_INK = { bg: "transparent", link: "gray", ring: "gray" };
+const SIZE = { root: 12, project: 8, group: 3, memory: 0 };
 const FLY = 900;   // ms do voo da câmera
 const NEAR = 180;  // distância da câmera ao nó escolhido: perto o bastante para ler os vizinhos
 
-export default function Graph3D({ nodes, edges, color, highlight, selected, onSelect }: Props) {
+export default function Graph3D({ nodes, edges, clusters, color, highlight, selected, onSelect }: ViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const fg = useRef<ForceGraphMethods>(undefined);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -32,12 +40,10 @@ export default function Graph3D({ nodes, edges, color, highlight, selected, onSe
     return () => ro.disconnect();
   }, []);
 
-  // a biblioteca muta os objetos (x, y, z, source/target): entrega cópias
-  const data = useMemo(
-    () => ({ nodes: nodes.map((n) => ({ ...n })) as N[], links: edges.map((e) => ({ ...e })) }),
-    [nodes, edges],
-  );
-  const byId = useMemo(() => new Map(data.nodes.map((n) => [n.id, n])), [data]);
+  // a biblioteca muta os objetos (x, y, z, source/target): o layout devolve objetos novos a cada vez
+  // y cresce para cima: a raiz fica embaixo, como o tronco
+  const data = useMemo(() => treeLayout(nodes, edges, clusters), [nodes, edges, clusters]);
+  const byId = useMemo(() => new Map((data.nodes as N[]).map((n) => [n.id, n])), [data]);
   const fitted = useRef(false);
   useEffect(() => { fitted.current = false; }, [data]);
 
@@ -45,12 +51,14 @@ export default function Graph3D({ nodes, edges, color, highlight, selected, onSe
   const fit = () => fg.current?.zoomToFit(ms(600), 60);
 
   // memória escolhida (no grafo, na lista de parecidas ou na busca): a câmera voa até ela
-  useEffect(() => {
+  function show() {
     const n = selected ? byId.get(selected) : undefined;
-    if (n?.x === undefined) { if (!selected && fitted.current) fit(); return; }
-    const d = Math.hypot(n.x, n.y!, n.z!) || 1;
-    const k = 1 + NEAR / d;
-    fg.current?.cameraPosition({ x: n.x * k, y: n.y! * k, z: n.z! * k }, { x: n.x, y: n.y!, z: n.z! }, ms(FLY));
+    if (!n) return fit();
+    const k = 1 + NEAR / (Math.hypot(n.fx, n.fy, n.fz) || 1);
+    fg.current?.cameraPosition({ x: n.fx * k, y: n.fy * k, z: n.fz * k }, { x: n.fx, y: n.fy, z: n.fz }, ms(FLY));
+  }
+  useEffect(() => {
+    if (selected || fitted.current) show();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, size.w, size.h, byId]);
 
@@ -58,11 +66,34 @@ export default function Graph3D({ nodes, edges, color, highlight, selected, onSe
   const [ink, setInk] = useState(NO_INK);
   useEffect(() => {
     const el = box.current!;
-    setInk({ ...NO_INK, bg: token(el, "--color-background-body"), link: token(el, "--color-border-emphasized") });
+    setInk({
+      bg: token(el, "--color-background-body"), link: token(el, "--color-border-emphasized"),
+      ring: token(el, "--color-text-primary"),
+    });
   }, [theme]);
 
   // a busca apaga o que não bateu: em 3D a cor vira a das ligações, já que o nó não tem transparência própria
-  const nodeColor = (n: N) => (highlight && !highlight.has(n.id) ? ink.link : color(n.project));
+  const nodeColor = (n: N) =>
+    n.kind === "root" ? ink.ring : n.kind === "memory" && highlight && !highlight.has(n.id) ? ink.link : color(n.project);
+  // a biblioteca troca o id pelo objeto depois de montar; na primeira pintura ainda é o id
+  const projectOf = (end: string | N) => (typeof end === "string" ? byId.get(end)?.project ?? "" : end.project);
+  const linkColor = (l: TreeLink) =>
+    l.kind === "cross" ? ink.ring : l.kind === "branch" ? color(projectOf(l.target)) : ink.link;
+
+  // nomes da raiz e dos projetos em HTML, acompanhando a câmera
+  const labelled = useMemo(() => data.nodes.filter((n) => n.kind === "root" || n.kind === "project"), [data]);
+  const labels = useRef(new Map<string, HTMLSpanElement>());
+  useEffect(() => {
+    let frame = requestAnimationFrame(function place() {
+      for (const n of labelled) {
+        const el = labels.current.get(n.id);
+        const p = fg.current?.graph2ScreenCoords(n.fx, n.fy, n.fz);
+        if (el && p) el.style.transform = `translate(${p.x}px, ${p.y - 18}px) translate(-50%, -50%)`;
+      }
+      frame = requestAnimationFrame(place);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [labelled]);
 
   function zoom(factor: number) {
     const c = fg.current?.camera().position;
@@ -78,24 +109,33 @@ export default function Graph3D({ nodes, edges, color, highlight, selected, onSe
           graphData={data}
           backgroundColor={ink.bg}
           showNavInfo={false}
-          cooldownTicks={reduced() ? 20 : 200}
+          cooldownTicks={20} /* posições fixas: nada para simular */
           nodeRelSize={3}
-          nodeVal={(n) => ((n as N).id === selected ? 2.5 : 1) * ((n as N).degree + 1)}
+          nodeVal={(n) => SIZE[(n as N).kind] || ((n as N).id === selected ? 2.5 : 1) * ((n as N).degree + 1)}
           nodeColor={(n) => nodeColor(n as N)}
           nodeOpacity={0.95}
           nodeResolution={16}
-          nodeLabel={(n) => escapeHtml((n as N).text.slice(0, 120))}
-          linkColor={() => ink.link}
-          linkOpacity={0.35}
-          linkWidth={0}
-          onNodeClick={(n) => onSelect((n as N).id)}
+          nodeLabel={(n) => escapeHtml((n as N).label.slice(0, 120))}
+          linkColor={(l) => linkColor(l as unknown as TreeLink)}
+          linkOpacity={0.4}
+          linkWidth={(l) => ((l as unknown as TreeLink).kind === "branch" ? 0.6 : 0)}
+          linkCurvature={(l) => ((l as unknown as TreeLink).kind === "branch" ? 0 : 0.25)}
+          linkDirectionalParticles={(l) => (!reduced() && (l as unknown as TreeLink).kind === "cross" ? 3 : 0)}
+          linkDirectionalParticleWidth={2}
+          onNodeClick={(n) => { if ((n as N).kind === "memory") onSelect((n as N).id); }}
           onEngineStop={() => {
             if (fitted.current) return;
             fitted.current = true;
-            fit();
+            show();
           }}
         />
       )}
+      {labelled.map((n) => (
+        <span key={n.id} className="graph-label" aria-hidden="true"
+          ref={(el) => { if (el) labels.current.set(n.id, el); else labels.current.delete(n.id); }}>
+          {n.label}
+        </span>
+      ))}
       <VStack gap={1} className="graph-zoom">
         <IconButton label="Aproximar" tooltip="Aproximar" size="sm" icon={<Icon icon={Plus} size="sm" />} onClick={() => zoom(0.7)} />
         <IconButton label="Afastar" tooltip="Afastar" size="sm" icon={<Icon icon={Minus} size="sm" />} onClick={() => zoom(1.4)} />

@@ -2,7 +2,22 @@
    O resto da interface vem dos componentes e do tema (src/astryx-themes.ts). */
 .graph { position: relative; block-size: 100%; min-block-size: 20rem; overflow: hidden; }
 .graph-zoom { position: absolute; inset-block-start: var(--spacing-3); inset-inline-end: var(--spacing-3); }
-/* tooltip do nó, desenhado pela biblioteca */
+.atlas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; touch-action: none; user-select: none; cursor: grab; }
+.atlas path, .atlas-ring { fill: none; }
+.atlas-ring { stroke: var(--color-border); }
+.atlas-ring.dashed { stroke-dasharray: 2 6; }
+.atlas path.atlas-hit, .atlas line.atlas-hit { stroke: transparent; stroke-width: 9; }
+.atlas-arc { stroke-linecap: round; }
+.atlas-sector, .atlas-tick { cursor: pointer; }
+.atlas-selected { fill: none; stroke: var(--color-text-primary); stroke-width: 1.5; }
+.atlas-label { fill: var(--color-text-primary); font-size: 14px; font-weight: 500; }
+.atlas-card { pointer-events: none; }
+.atlas-card text { fill: var(--color-text-secondary); font-size: 12px; paint-order: stroke; stroke: var(--color-background-body); stroke-width: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-chord, .atlas-tick { transition: opacity 0.2s, stroke-opacity 0.2s; }
+}
+.graph-label { position: absolute; inset: 0 auto auto 0; pointer-events: none; white-space: nowrap; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text-primary); text-shadow: 0 0 4px var(--color-background-body); }
+/* tooltip do nó, desenhado pela biblioteca (3D) */
 .graph .float-tooltip-kap {
   max-inline-size: 18rem; padding: var(--spacing-1-5) var(--spacing-2); font-size: var(--font-size-sm);
   color: var(--color-text-primary); background: var(--color-background-popover);
