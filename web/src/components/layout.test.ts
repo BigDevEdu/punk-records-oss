@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasLayout, sectorsOf, treeLayout } from "./atlas";
+import { atlasLayout, sectorsOf, treeLayout } from "./layout";
 
 const node = (id: string, project: string, degree = 0) =>
   ({ id, project, degree, text: id, agent_id: "a", memory_type: "general", created_at: 0, updated_at: 0 });

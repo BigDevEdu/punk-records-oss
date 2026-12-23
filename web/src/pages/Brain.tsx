@@ -20,7 +20,7 @@ import { Box, List as ListIcon, Network, RefreshCw } from "lucide-react";
 import { GraphResponse, SearchHit, request } from "../api";
 import { ProjectDot, apiError, type LayoutCtx } from "../Layout";
 import { Appear, Page } from "../Page";
-import Graph from "../components/Graph";
+import Atlas from "../components/Atlas";
 // three.js só é baixado quando alguém abre a vista 3D
 const Graph3D = lazy(() => import("../components/Graph3D"));
 import MemoryPanel from "../components/MemoryPanel";
@@ -158,7 +158,7 @@ export default function Brain() {
       <Suspense fallback={<Center height="100%"><Spinner label="Carregando o 3D" /></Center>}>
         <Graph3D {...props} />
       </Suspense>
-    ) : <Graph {...props} />;
+    ) : <Atlas {...props} />;
   }
 
   const title = (
