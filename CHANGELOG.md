@@ -8,6 +8,17 @@ Como manter este arquivo: anote cada mudança em **Não lançado**, na seção c
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-23
+
+### Adicionado
+
+- Painel, Cérebro: **Atlas** das memórias. Cada projeto é um setor do anel, cada memória um risco (mais comprido quanto mais ligações), a similaridade aparece em curvas e os assuntos em balões. Clicar num setor o expande; Esc volta.
+
+### Alterado
+
+- Painel, Cérebro: o Atlas substitui o grafo 2D de força, e atualizar deixa de embaralhar o desenho.
+- Painel, Cérebro: a vista 3D virou uma **árvore** (memórias → projeto → assunto → memória), com partículas nas ligações entre projetos.
+
 ## [0.4.0] - 2026-11-21
 
 ### Adicionado
@@ -97,7 +108,8 @@ Primeira versão pública.
 - Suíte de testes de isolamento entre agentes e projetos.
 - Consultas SQL isoladas de arquivos; tooltip do grafo escapado contra XSS.
 
-[Não lançado]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.4.0...HEAD
+[Não lançado]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.2.2...v0.2.3
