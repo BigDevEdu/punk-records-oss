@@ -4,7 +4,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { Cluster, GraphEdge, GraphNode } from "../api";
-import { atlasLayout, polar } from "./layout";
+import { TICK, atlasLayout, litIds, polar } from "./layout";
 
 export type ViewProps = {
   nodes: GraphNode[]; edges: GraphEdge[]; clusters: Cluster[];
@@ -13,7 +13,6 @@ export type ViewProps = {
 };
 
 const R = 200;       // raio das curvas
-const TICK = 205;    // início dos riscos
 const ARC = 258;
 const HALF = 345;    // metade do viewBox sem zoom
 const CARDS = 6;     // balões: só os maiores grupos, para não encavalar
@@ -28,7 +27,7 @@ export default function Atlas({ nodes, edges, clusters, color, highlight, select
   const [focus, setFocus] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [view, setView] = useState(HOME);
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
 
   const { sectors, ticks } = useMemo(() => atlasLayout(nodes, edges, clusters, focus), [nodes, edges, clusters, focus]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
@@ -37,22 +36,21 @@ export default function Atlas({ nodes, edges, clusters, color, highlight, select
   // Esc desfaz o foco antes de o Cérebro limpar busca e seleção (captura + preventDefault)
   useEffect(() => {
     if (!focused) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setFocus(null); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open], :popover-open")) return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+      e.preventDefault();
+      setFocus(null);
+    };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [focused]);
 
-  const active = hover ?? selected;
-  const near = useMemo(() => {
-    if (!active || !byId.has(active)) return null;
-    const s = new Set([active]);
-    for (const e of edges) {
-      if (e.source === active) s.add(e.target);
-      if (e.target === active) s.add(e.source);
-    }
-    return s;
-  }, [active, edges, byId]);
-  const lit = (id: string) => (near ? near.has(id) : !highlight || highlight.has(id));
+  // memória que sumiu (recarga) não pode apagar o atlas inteiro
+  const known = (id: string | null) => (id && byId.has(id) ? id : null);
+  const active = known(hover) ?? (highlight ? null : known(selected));
+  const near = useMemo(() => litIds(known(hover), highlight, known(selected), edges), [hover, highlight, selected, edges, byId]);
+  const lit = (id: string) => !near || near.has(id);
 
   const cards = useMemo(
     () => sectors
@@ -72,15 +70,34 @@ export default function Atlas({ nodes, edges, clusters, color, highlight, select
   );
 
   const zoom = (f: number) => setView((v) => ({ ...v, k: Math.min(4, Math.max(0.5, v.k * f)) }));
-  const down = (e: PointerEvent) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; };
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const el = svg.current!;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault(); // senão a pinça do trackpad amplia a página junto
+      if (e.deltaY) zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+  // um ponteiro por vez; soltar fora do svg também encerra (moved fica para o click que vem depois)
+  useEffect(() => {
+    const up = (e: globalThis.PointerEvent) => { if (drag.current?.id === e.pointerId) drag.current.id = -1; };
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => { window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
+  }, []);
+  const down = (e: PointerEvent) => {
+    if (e.isPrimary) drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  };
   function move(e: PointerEvent<SVGSVGElement>) {
     const d = drag.current;
-    if (!d || e.buttons !== 1) return;
+    if (!d || d.id !== e.pointerId || e.buttons !== 1) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 4) return;
     const box = e.currentTarget.getBoundingClientRect();
     const unit = (2 * HALF) / view.k / Math.min(box.width, box.height);
-    drag.current = { x: e.clientX, y: e.clientY, moved: true };
+    drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true };
     setView((v) => ({ ...v, x: v.x - dx * unit, y: v.y - dy * unit }));
   }
   const click = (fn: () => void) => () => { if (!drag.current?.moved) fn(); };
@@ -89,9 +106,9 @@ export default function Atlas({ nodes, edges, clusters, color, highlight, select
   return (
     <div className="graph">
       <svg
-        className="atlas" role="img" aria-label={`Atlas com ${nodes.length} memórias`}
+        ref={svg} className="atlas" role="img" aria-label={`Atlas com ${nodes.length} memórias`}
         viewBox={`${view.x - half} ${view.y - half} ${2 * half} ${2 * half}`}
-        onPointerDown={down} onPointerMove={move} onWheel={(e) => zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1)}
+        onPointerDown={down} onPointerMove={move}
       >
         <circle r={R} className="atlas-ring" />
         <circle r={ARC + 24} className="atlas-ring dashed" />
@@ -100,12 +117,12 @@ export default function Atlas({ nodes, edges, clusters, color, highlight, select
           const a = ticks.get(e.source), b = ticks.get(e.target);
           if (!a || !b) return null;
           const p = polar(a.angle, R), q = polar(b.angle, R);
-          const on = near ? e.source === active || e.target === active : lit(e.source) && lit(e.target);
+          const on = active ? e.source === active || e.target === active : lit(e.source) && lit(e.target);
           return (
             <path key={`${e.source}-${e.target}`} className="atlas-chord"
               d={`M ${p} Q ${(p[0] + q[0]) * 0.08} ${(p[1] + q[1]) * 0.08} ${q}`}
               stroke={color(byId.get(e.source)!.project)}
-              strokeOpacity={on ? (near ? 0.9 : 0.35) : 0.05} strokeWidth={near && on ? 1.6 : 0.8} />
+              strokeOpacity={on ? (active ? 0.9 : 0.35) : 0.05} strokeWidth={active && on ? 1.6 : 0.8} />
           );
         })}
 
@@ -134,7 +151,7 @@ export default function Atlas({ nodes, edges, clusters, color, highlight, select
             <g key={n.id} className="atlas-tick" opacity={lit(n.id) ? 1 : 0.15}
               onPointerEnter={() => setHover(n.id)} onPointerLeave={() => setHover(null)}
               onClick={click(() => onSelect(n.id))}>
-              <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className="atlas-hit" />
+              <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className="atlas-hit" style={{ strokeWidth: t.hit }} />
               <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={color(n.project)}
                 strokeWidth={n.id === selected ? 5 : t.hub ? 3.5 : 2} strokeLinecap="round" />
               {t.hub && <circle cx={b[0]} cy={b[1]} r={3} fill={color(n.project)} />}

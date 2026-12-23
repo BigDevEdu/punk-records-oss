@@ -2,7 +2,7 @@ import type { Cluster, GraphEdge, GraphNode } from "../api";
 
 export type Group = { id: string; label: string; ids: string[] };
 export type Sector = { id: string; label: string; project: string; groups: Group[] };
-export type Tick = { angle: number; length: number; hub: boolean };
+export type Tick = { angle: number; length: number; hub: boolean; hit: number };
 export type TreeNode = {
   id: string; kind: "root" | "project" | "group" | "memory"; project: string; label: string;
   degree: number; fx: number; fy: number; fz: number;
@@ -11,6 +11,7 @@ export type TreeLink = { source: string; target: string; kind: "branch" | "simil
 
 const GAP = 0.04; // radianos entre setores
 const TAU = 2 * Math.PI;
+export const TICK = 205; // raio onde começam os riscos do atlas
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 // projeto → grupos de assunto (o grupo que atravessa projetos aparece em cada um); tudo em ordem estável
@@ -24,7 +25,8 @@ function byProject(nodes: GraphNode[], clusters: Cluster[]): Sector[] {
       const ids = c.node_ids.filter((i) => mine.has(i)).sort(byText);
       if (!ids.length) continue;
       ids.forEach((i) => used.add(i));
-      groups.push({ id: `${project}/${c.id}`, label: c.label, ids });
+      // id pelo conteúdo: a posição do cluster (c0, c1…) muda a cada recarga
+      groups.push({ id: `${project}/${ids[0]}`, label: c.label, ids });
     }
     const rest = [...mine].filter((i) => !used.has(i)).sort(byText);
     if (rest.length) groups.push({ id: `${project}/_`, label: "sem grupo", ids: rest });
@@ -46,7 +48,8 @@ export function atlasLayout(nodes: GraphNode[], edges: GraphEdge[], clusters: Cl
   const count = (s: Sector) => s.groups.reduce((n, g) => n + g.ids.length, 0);
   const focused = base.length > 1 ? base.find((s) => s.id === focus) : undefined;
   const others = nodes.length - (focused ? count(focused) : 0);
-  const free = TAU - GAP * base.length;
+  const gap = Math.min(GAP, TAU / base.length / 2);
+  const free = TAU - gap * base.length;
   const span = (s: Sector) =>
     !focused ? free * (count(s) / nodes.length) : s === focused ? free / 2 : (free / 2) * (count(s) / others);
 
@@ -58,15 +61,27 @@ export function atlasLayout(nodes: GraphNode[], edges: GraphEdge[], clusters: Cl
   const ticks = new Map<string, Tick>();
   let at = 0;
   const sectors = base.map((s) => {
-    const start = at + GAP / 2, width = span(s), step = width / count(s);
+    const start = at + gap / 2, width = span(s), step = width / count(s);
     s.groups.flatMap((g) => g.ids).forEach((id, i) => {
       const d = degree.get(id)!;
-      ticks.set(id, { angle: start + step * (i + 0.5), length: 8 + (32 * d) / max, hub: d > 0 && d >= p90 });
+      ticks.set(id, { angle: start + step * (i + 0.5), length: 8 + (32 * d) / max, hub: d > 0 && d >= p90, hit: Math.min(9, step * TICK) });
     });
-    at += width + GAP;
+    at += width + gap;
     return { ...s, start, end: start + width };
   });
   return { sectors, ticks };
+}
+
+/** o que fica aceso (null = tudo): a memória sob o mouse, senão a busca, senão a selecionada */
+export function litIds(hover: string | null, highlight: Set<string> | null, selected: string | null, edges: GraphEdge[]) {
+  const id = hover ?? (highlight ? null : selected);
+  if (!id) return highlight;
+  const s = new Set([id]);
+  for (const e of edges) {
+    if (e.source === id) s.add(e.target);
+    if (e.target === id) s.add(e.source);
+  }
+  return s;
 }
 
 // ângulo áureo: espalha n pontos num disco sem sortear nada

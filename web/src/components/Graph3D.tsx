@@ -51,12 +51,14 @@ export default function Graph3D({ nodes, edges, clusters, color, highlight, sele
   const fit = () => fg.current?.zoomToFit(ms(600), 60);
 
   // memória escolhida (no grafo, na lista de parecidas ou na busca): a câmera voa até ela
-  useEffect(() => {
+  function show() {
     const n = selected ? byId.get(selected) : undefined;
-    if (n?.x === undefined) { if (!selected && fitted.current) fit(); return; }
-    const d = Math.hypot(n.x, n.y!, n.z!) || 1;
-    const k = 1 + NEAR / d;
-    fg.current?.cameraPosition({ x: n.x * k, y: n.y! * k, z: n.z! * k }, { x: n.x, y: n.y!, z: n.z! }, ms(FLY));
+    if (!n) return fit();
+    const k = 1 + NEAR / (Math.hypot(n.fx, n.fy, n.fz) || 1);
+    fg.current?.cameraPosition({ x: n.fx * k, y: n.fy * k, z: n.fz * k }, { x: n.fx, y: n.fy, z: n.fz }, ms(FLY));
+  }
+  useEffect(() => {
+    if (selected || fitted.current) show();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, size.w, size.h, byId]);
 
@@ -124,7 +126,7 @@ export default function Graph3D({ nodes, edges, clusters, color, highlight, sele
           onEngineStop={() => {
             if (fitted.current) return;
             fitted.current = true;
-            fit();
+            show();
           }}
         />
       )}

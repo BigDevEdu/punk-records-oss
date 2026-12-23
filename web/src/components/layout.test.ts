@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasLayout, sectorsOf, treeLayout } from "./layout";
+import { atlasLayout, litIds, sectorsOf, treeLayout } from "./layout";
 
 const node = (id: string, project: string, degree = 0) =>
   ({ id, project, degree, text: id, agent_id: "a", memory_type: "general", created_at: 0, updated_at: 0 });
@@ -48,5 +48,31 @@ describe("treeLayout", () => {
     expect(t.nodes.every((n) => [n.fx, n.fy, n.fz].every(Number.isFinite))).toBe(true);
     expect(t.links.every((l) => ids.has(l.source) && ids.has(l.target))).toBe(true);
     expect(t.links.filter((l) => l.kind === "cross")).toHaveLength(1);
+  });
+});
+
+describe("achados da revisão", () => {
+  it("o id do grupo vem do conteúdo, não da posição do cluster", () => {
+    const one = nodes.slice(0, 2);
+    const id = (cid: string) => sectorsOf(one, [{ id: cid, label: "x", node_ids: ["a1"] }])[0].id;
+    expect(id("c0")).toBe(id("c7"));
+  });
+  it("a área de clique nunca passa do espaço entre riscos vizinhos", () => {
+    const many = Array.from({ length: 1000 }, (_, i) => node(`n${i}`, "a"));
+    const t = atlasLayout(many, [], [], null).ticks.get("n0")!;
+    expect(t.hit).toBeLessThan((2 * Math.PI * 205) / 1000 + 0.01);
+    expect(atlasLayout(many.slice(0, 3), [], [], null).ticks.get("n0")!.hit).toBe(9);
+  });
+  it("com centenas de setores os arcos não se invertem", () => {
+    const many = Array.from({ length: 300 }, (_, i) => node(`n${i}`, `p${i}`));
+    expect(atlasLayout(many, [], [], null).sectors.every((s) => s.end > s.start)).toBe(true);
+  });
+  it("destaque: hover, depois busca, depois selecionada", () => {
+    const edges = [{ source: "a1", target: "b1", sim: 0.8 }];
+    const search = new Set(["b2"]);
+    expect(litIds(null, search, "a1", edges)).toBe(search);
+    expect([...litIds("a1", search, null, edges)!].sort()).toEqual(["a1", "b1"]);
+    expect([...litIds(null, null, "a1", edges)!].sort()).toEqual(["a1", "b1"]);
+    expect(litIds(null, null, null, edges)).toBeNull();
   });
 });
