@@ -17,7 +17,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Box, List as ListIcon, Network, RefreshCw } from "lucide-react";
-import { GraphResponse, SearchHit, request } from "../api";
+import { GraphResponse, SearchHit, request, withProject } from "../api";
 import { ProjectDot, apiError, type LayoutCtx } from "../Layout";
 import { Appear, Page } from "../Page";
 import Atlas from "../components/Atlas";
@@ -80,7 +80,7 @@ export default function Brain() {
     setLoading(true);
     request<GraphResponse>(`/graph?min_sim=${debounced}` + (as ? `&as=${encodeURIComponent(as)}` : "")
       + (projeto ? `&projects=${encodeURIComponent(projeto)}` : ""))
-      .then((g) => { if (live) { setGraph(g); setLoadedAt(Date.now()); } })
+      .then((g) => { if (live) { setGraph(withProject(g)); setLoadedAt(Date.now()); } })
       .catch((e) => live && setError(apiError(e)))
       .finally(() => live && setLoading(false));
     return () => { live = false; };

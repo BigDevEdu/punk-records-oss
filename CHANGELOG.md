@@ -8,6 +8,10 @@ Como manter este arquivo: anote cada mudança em **Não lançado**, na seção c
 
 ## [Não lançado]
 
+### Corrigido
+
+- Painel, Cérebro: a tela não quebra mais com "Unexpected Application Error" quando existe memória sem projeto. Ela aparece como **sem projeto**.
+
 ## [0.5.0] - 2026-12-23
 
 ### Adicionado

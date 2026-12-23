@@ -32,6 +32,9 @@ export type GraphNode = {
 export type GraphEdge = { source: string; target: string; sim: number };
 export type Cluster = { id: string; label: string; node_ids: string[] };
 export type GraphResponse = { nodes: GraphNode[]; edges: GraphEdge[]; clusters: Cluster[]; total: number };
+// memória gravada sem metadata.project chega como null: as vistas usam o projeto como texto
+export const withProject = (g: GraphResponse): GraphResponse =>
+  ({ ...g, nodes: g.nodes.map((n) => ({ ...n, project: n.project ?? "sem projeto" })) });
 export type Similar = { id: string; sim: number; text: string; project?: string };
 export type MemoryDetail = {
   id: string; text: string; score?: number; project: string; agent_id: string;
