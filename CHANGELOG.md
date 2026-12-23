@@ -8,6 +8,8 @@ Como manter este arquivo: anote cada mudança em **Não lançado**, na seção c
 
 ## [Não lançado]
 
+## [0.5.1] - 2026-12-23
+
 ### Corrigido
 
 - Painel, Cérebro: a tela não quebra mais com "Unexpected Application Error" quando existe memória sem projeto. Ela aparece como **sem projeto**.
@@ -112,7 +114,8 @@ Primeira versão pública.
 - Suíte de testes de isolamento entre agentes e projetos.
 - Consultas SQL isoladas de arquivos; tooltip do grafo escapado contra XSS.
 
-[Não lançado]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.5.0...HEAD
+[Não lançado]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/BigDevEdu/punk-records-oss/compare/v0.2.3...v0.3.0
